@@ -144,7 +144,6 @@ def main():
     curve.index.name = "k"
     curve.round(4).to_csv(P("table_faithfulness_curve.csv"))
     tests = []
-    auc = {k: v[:, 1:].mean(1) for k, v in res.items()}       # mean resolution over k = 1..K
     for k_lab, getter in [("k=1", lambda v: v[:, 1]), ("k=3", lambda v: v[:, 3]),
                           ("k=5", lambda v: v[:, 5]), ("mean k=1..6", lambda v: v[:, 1:].mean(1))]:
         for comp in ["Random", "|SHAP_p|"]:

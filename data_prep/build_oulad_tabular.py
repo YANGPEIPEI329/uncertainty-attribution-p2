@@ -36,7 +36,6 @@ Design decisions (state these in Chapter 3):
 import argparse
 import os
 
-import numpy as np
 import pandas as pd
 
 KEYS = ["code_module", "code_presentation", "id_student"]
@@ -145,7 +144,6 @@ def main():
 
     drop = [c for c in ["final_result", "date_unregistration", "date_registration"]
             if c in df.columns]
-    meta = df[["id_student"] + drop].copy()
     out = df.drop(columns=[c for c in drop if c != "date_registration"])
 
     out.to_csv(args.out, index=False)

@@ -8,7 +8,6 @@ All three datasets go through the same functions, so that the cross-domain
 comparison under RO3 differs only in the data.
 """
 import numpy as np
-import pandas as pd
 import lightgbm as lgb
 import torch
 import torch.nn as nn

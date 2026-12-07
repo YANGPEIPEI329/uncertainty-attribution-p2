@@ -125,7 +125,7 @@ def class_thresholds(p, y, alpha):
     for c in (0, 1):
         s = np.sort(p[y == 0]) if c == 0 else np.sort(1 - p[y == 1])
         k = int(np.ceil((len(s) + 1) * (1 - alpha)))
-        q[c] = s[min(k, len(s)) - 1]
+        q[c] = np.inf if k > len(s) else s[k - 1]      # as common._qhat: no finite threshold if n is too small
     return 1 - q[1], q[0]                              # abstain iff lo <= p <= hi
 
 
