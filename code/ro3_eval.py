@@ -53,6 +53,8 @@ N_RANDOM = 20
 B_STAB = 200
 ABL_SIZES = (50, 100, 250, 500, 1000)
 COL = {"SHAP_A (+)": "#C44E52", "SHAP_R (+)": "#4C72B0", "|SHAP_p|": "#8C8C8C", "Random": "black"}
+LEGEND = {"SHAP_A (+)": r"SHAP$_A$ (+)", "SHAP_R (+)": r"SHAP$_R$ (+)", "|SHAP_p|": r"|SHAP$_p$|", "Random": "Random"}
+NAMES = {"diabetes": "Diabetes", "oulad": "OULAD", "sepsis": "Sepsis", "sepsis_xhosp": "Sepsis A → B"}
 
 
 def rank_biserial(x, y):
@@ -165,10 +167,10 @@ def main():
     for k, c in COL.items():
         sd = res[k].std(0) / np.sqrt(len(ai))
         ax.errorbar(curve.index, curve[k], yerr=1.96 * sd, color=c, marker="o", ms=3, capsize=2,
-                    ls=":" if k == "Random" else "-", label=k)
+                    ls=":" if k == "Random" else "-", label=LEGEND[k])
     ax.set_xlabel("k (top feature groups masked)")
     ax.set_ylabel("Resolution rate\n(set shrinks from {0,1} to one label)")
-    ax.set_title(f"Faithfulness on abstained cases - {a.dataset} (n = {len(ai)})", fontsize=8.5)
+    ax.set_title(f"Faithfulness on abstained cases - {NAMES.get(a.dataset, a.dataset)} (n = {len(ai)})", fontsize=8.5)
     ax.legend(fontsize=7, frameon=False)
     fig.tight_layout(); fig.savefig(P("fig_faithfulness.png"), bbox_inches="tight"); plt.close(fig)
 
