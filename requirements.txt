@@ -1,0 +1,11 @@
+numpy
+pandas
+scipy
+scikit-learn
+lightgbm>=4.7
+torch
+shap>=0.54
+matplotlib
+pillow
+streamlit
+altair

@@ -1,0 +1,368 @@
+<title>Deferral Explainer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: instrument panel. Context strip on top, patient list left, one patient readout right, evidence for the method below. */
+:root {
+  --paper: #f6f7f8; --panel: #ffffff; --ink: #1b2430; --muted: #5b6676; --rule: #dde1e6; --hover: #eef1f4;
+  --amb: #c44e52; --conv: #8a929c; --band: #e8a33d; --band-soft: #f7e3c2; --neg: #4c72b0; --pos: #b5476a;
+  --ok: #2f7d5b; --focus: #2b6cb0;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #11161c; --panel: #181f27; --ink: #e6e9ed; --muted: #9aa4b1; --rule: #2a333e; --hover: #212a34;
+  --amb: #e0696c; --conv: #8f99a5; --band: #e8a33d; --band-soft: #3b2f1c; --neg: #7d9fd6; --pos: #d77a98;
+  --ok: #5cb48a; --focus: #7aa7e0; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --paper: #11161c; --panel: #181f27; --ink: #e6e9ed; --muted: #9aa4b1; --rule: #2a333e; --hover: #212a34;
+  --amb: #e0696c; --conv: #8f99a5; --band: #e8a33d; --band-soft: #3b2f1c; --neg: #7d9fd6; --pos: #d77a98;
+  --ok: #5cb48a; --focus: #7aa7e0; color-scheme: dark; }
+
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 18px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: .95rem; }
+.lede { color: var(--muted); max-width: 70ch; margin: 4px 0 0; }
+.eyebrow { font-family: var(--f-data); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.ctl-label { font-size: .78rem; color: var(--muted); }
+
+.context { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; background: var(--panel);
+  border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.context > div { background: var(--panel); padding: 10px 14px; display: grid; gap: 2px; box-shadow: inset -1px -1px 0 var(--rule); }
+.context .v { font-family: var(--f-data); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.context .k { font-size: .75rem; color: var(--muted); }
+
+.main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; }
+
+.list { display: grid; grid-template-rows: auto auto minmax(0, 1fr); max-height: 760px; }
+@media (max-width: 860px) { .list { max-height: 360px; } }
+.list-head { padding: 12px 12px 8px; display: grid; gap: 8px; border-bottom: 1px solid var(--rule); }
+.list-head input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper); color: var(--ink); font-family: var(--f-data); }
+.examples { padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--rule); }
+.examples button { border: 1px dashed var(--rule); background: transparent; border-radius: 999px; padding: 2px 10px; font-size: .78rem; cursor: pointer; }
+.rows { overflow-y: auto; }
+.row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; width: 100%; text-align: left;
+  border: 0; border-bottom: 1px solid var(--rule); background: transparent; padding: 7px 12px; cursor: pointer; }
+.row:hover { background: var(--hover); }
+.row[aria-current="true"] { background: var(--hover); box-shadow: inset 3px 0 0 var(--amb); }
+.row .id { font-family: var(--f-data); font-size: .82rem; }
+.row .pp { font-family: var(--f-data); font-size: .78rem; color: var(--muted); }
+
+.chip { font-family: var(--f-data); font-size: .74rem; padding: 1px 7px; border-radius: 4px; white-space: nowrap; border: 1px solid transparent; }
+.chip.defer { background: var(--band-soft); color: var(--ink); border-color: var(--band); }
+.chip.c0 { color: var(--neg); border-color: var(--neg); }
+.chip.c1 { color: var(--pos); border-color: var(--pos); }
+
+.readout { display: grid; gap: 0; }
+.sec { padding: 16px 18px; border-bottom: 1px solid var(--rule); display: grid; gap: 10px; }
+.sec:last-child { border-bottom: 0; }
+.verdict { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: baseline; }
+.verdict .big { font-family: var(--f-display); font-size: 1.5rem; font-weight: 600; }
+.kv { display: grid; gap: 1px; }
+.kv .k { font-size: .74rem; color: var(--muted); }
+.kv .v { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.note { font-size: .8rem; color: var(--muted); max-width: 72ch; }
+.callout { border-left: 3px solid var(--amb); padding: 6px 12px; background: var(--hover); border-radius: 0 6px 6px 0; max-width: 78ch; }
+
+svg text { fill: var(--muted); font-family: var(--f-data); font-size: 11px; }
+svg .ink { fill: var(--ink); }
+.chart-wrap { overflow-x: auto; }
+
+.attr { display: grid; gap: 4px; }
+.attr-row { display: grid; grid-template-columns: minmax(130px, 1.3fr) minmax(90px, 1fr) minmax(170px, 2fr); gap: 10px; align-items: center; padding: 3px 0; border-bottom: 1px dotted var(--rule); }
+.attr-row .name { font-size: .86rem; }
+.attr-row .val { font-family: var(--f-data); font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.attr-head { font-size: .72rem; color: var(--muted); border-bottom: 1px solid var(--rule); }
+@media (max-width: 520px) { .attr-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .attr-row .bars { grid-column: 1 / -1; } }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .78rem; color: var(--muted); align-items: center; }
+.sw { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+
+.evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.evidence .panel { padding: 16px 18px; display: grid; gap: 8px; align-content: start; }
+footer { font-size: .78rem; color: var(--muted); max-width: 90ch; }
+@media (prefers-reduced-motion: no-preference) { .bar { transition: width .25s ease, x .25s ease; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Uncertainty attribution · conformal selective prediction</div>
+      <h1>Deferral Explainer</h1>
+      <p class="lede">When the model abstains, its prediction set contains both labels and the case goes to a clinician. This page shows which features put each case in that position, next to what conventional SHAP on the predicted probability would say.</p>
+    </div>
+    <div class="controls">
+      <div>
+        <div class="ctl-label">Dataset</div>
+        <div class="seg" id="ds" role="group" aria-label="Dataset"></div>
+      </div>
+      <div>
+        <div class="ctl-label">Target coverage (1 − α)</div>
+        <div class="seg" id="alpha" role="group" aria-label="Target coverage"></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="context" id="context" aria-label="Dataset context"></section>
+
+  <div class="main">
+    <aside class="panel list" aria-label="Cases">
+      <div class="list-head">
+        <div class="seg" id="filter" role="group" aria-label="Filter cases"></div>
+        <input id="search" type="search" placeholder="Find case by row number" aria-label="Find case by row number">
+      </div>
+      <div class="examples" id="examples"></div>
+      <div class="rows" id="rows"></div>
+    </aside>
+
+    <section class="panel readout" id="readout" aria-live="polite"></section>
+  </div>
+
+  <h2>Why trust these explanations</h2>
+  <div class="evidence">
+    <div class="panel">
+      <h3>Faithfulness: masking the named features resolves the deferral</h3>
+      <p class="note">Share of deferred cases whose set shrinks to one label after the top-k feature groups are replaced by typical values (α = 0.10).</p>
+      <div class="chart-wrap" id="faith"></div>
+    </div>
+    <div class="panel">
+      <h3>What drives deferral overall, versus what drives risk</h3>
+      <p class="note">Share of mean |SHAP| over deferred cases, top 10 groups by the ambiguity attribution.</p>
+      <div id="global"></div>
+    </div>
+  </div>
+
+  <footer>
+    Models: LightGBM with Platt recalibration; class-conditional split conformal prediction. Ambiguity score A = −|logit p − logit π| (π = training prevalence) does not use the calibration set; abstention propensity R = share of 200 calibration bootstraps that defer the case. Attributions: grouped KernelSHAP, 1,024 coalitions, 100 background cases. All numbers are precomputed from the fitted models on held-out cases of three public, de-identified datasets (Diabetes 130-US Hospitals; PhysioNet/CinC 2019, trained on hospital A and tested on hospital B; OULAD). Research prototype for an MDS research project, Universiti Malaya. Not for clinical use.
+  </footer>
+</div>
+
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+(function () {
+  const DATA = JSON.parse(document.getElementById("payload").textContent);
+  const DS_ORDER = [["diabetes", "Diabetes"], ["sepsis", "Sepsis · hospital B"], ["oulad", "OULAD"]];
+  const ALPHAS = [["0.05", "95%"], ["0.10", "90%"], ["0.20", "80%"]];
+  const EXAMPLES = { diabetes: [26747, 89299] };
+  const st = { ds: "diabetes", alpha: "0.10", filter: "defer", id: 26747, compare: true };
+  try { const s = JSON.parse(localStorage.getItem("dfx") || "{}"); if (s.ds && DATA[s.ds]) Object.assign(st, { ds: s.ds, alpha: s.alpha || st.alpha }); } catch (e) {}
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (x, d = 3) => Number(x).toFixed(d);
+  const pct = (x, d = 0) => (100 * x).toFixed(d) + "%";
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const D = () => DATA[st.ds];
+  Object.values(DATA).forEach((d) => { d.nice = d.nice.map((x) => (x === "pH" ? x : x.charAt(0).toUpperCase() + x.slice(1))); });
+  const band = () => D().bands[st.alpha];
+  function setOf(c) {
+    const [lo, hi] = band();
+    if (c.z >= lo && c.z <= hi) return { cls: "defer", txt: "{0, 1}", word: "Deferred" };
+    return c.z < lo ? { cls: "c0", txt: "{0}", word: "Committed: " + D().neg } : { cls: "c1", txt: "{1}", word: "Committed: " + D().pos };
+  }
+  function save() { try { localStorage.setItem("dfx", JSON.stringify({ ds: st.ds, alpha: st.alpha })); } catch (e) {} }
+
+  function seg(el, items, cur, onPick) {
+    el.innerHTML = items.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === cur}">${esc(l)}</button>`).join("");
+    el.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => onPick(b.dataset.k)));
+  }
+
+  function renderControls() {
+    seg($("ds"), DS_ORDER, st.ds, (k) => { st.ds = k; st.id = (EXAMPLES[k] || [])[0] ?? null; save(); renderAll(); });
+    seg($("alpha"), ALPHAS, st.alpha, (k) => { st.alpha = k; save(); renderAll(); });
+    seg($("filter"), [["defer", "Deferred"], ["commit", "Committed"], ["all", "All"]], st.filter, (k) => { st.filter = k; renderList(); });
+  }
+
+  function renderContext() {
+    const d = D();
+    const items = [
+      [d.label, d.task],
+      [fmt(d.auc, 3), "LightGBM test AUC"],
+      [pct(d.prevalence, 1), "Training prevalence of " + d.pos],
+      [fmt(d.cov_pos_marginal, 2) + " → " + fmt(d.cov_pos_class, 2), "Minority coverage at 90%: marginal → class-conditional"],
+      [pct(d.abstain_rate), "Cases deferred at 90% coverage"],
+    ];
+    $("context").innerHTML = items.map(([v, k], i) => `<div><div class="v"${i === 0 ? ' style="font-family:var(--f-display);font-weight:600"' : ""}>${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join("");
+  }
+
+  function renderExamples() {
+    const d = D();
+    const defs = d.cases.filter((c) => c.whatA);
+    const near = (t) => defs.reduce((b, c) => (Math.abs(c.z - t) < Math.abs(b.z - t) ? c : b), defs[0]);
+    const ex = [];
+    (EXAMPLES[st.ds] || []).forEach((id) => { const c = d.cases.find((x) => x.id === id); if (c) ex.push([c, "Case " + id]); });
+    if (!ex.length) { ex.push([near(band()[0] * 0.6), "Low side of band"]); ex.push([near(band()[1] * 0.85), "High side of band"]); }
+    if (st.id == null && ex.length) st.id = ex[0][0].id;
+    $("examples").innerHTML = '<span class="eyebrow" style="align-self:center">Examples</span>' +
+      ex.map(([c, l]) => `<button type="button" data-id="${c.id}">${esc(l)}</button>`).join("");
+    $("examples").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { st.id = +b.dataset.id; st.filter = "all"; renderControls(); renderList(); renderReadout(); }));
+  }
+
+  function renderList() {
+    const d = D();
+    const q = $("search").value.trim();
+    let cs = d.cases.slice();
+    if (st.filter !== "all") cs = cs.filter((c) => (setOf(c).cls === "defer") === (st.filter === "defer"));
+    if (q) cs = d.cases.filter((c) => String(c.id).includes(q));
+    cs.sort((a, b) => a.z - b.z);
+    if (st.id == null || !d.cases.some((c) => c.id === st.id)) st.id = (cs[0] || d.cases[0]).id;
+    $("rows").innerHTML = cs.map((c) => {
+      const s = setOf(c);
+      return `<button type="button" class="row" data-id="${c.id}" aria-current="${c.id === st.id}">
+        <span class="id">#${c.id}</span><span class="pp">p ${fmt(c.p, 3)}</span><span class="chip ${s.cls}">${s.txt}</span></button>`;
+    }).join("") || '<p class="note" style="padding:12px">No case matches.</p>';
+    $("rows").querySelectorAll(".row").forEach((b) => b.addEventListener("click", () => { st.id = +b.dataset.id; renderList(); renderReadout(); }));
+    const cur = $("rows").querySelector('[aria-current="true"]');
+    if (cur) cur.scrollIntoView({ block: "nearest" });
+  }
+
+  function gauge(c) {
+    const W = 640, H = 92, L = 18, Rr = W - 18, lim = 3;
+    const X = (z) => L + ((Math.max(-lim, Math.min(lim, z)) + lim) / (2 * lim)) * (Rr - L);
+    const [lo, hi] = band();
+    const y0 = 34, h = 18;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:560px" role="img" aria-label="Position of the case relative to the abstention band">`;
+    s += `<rect x="${L}" y="${y0}" width="${Rr - L}" height="${h}" rx="3" fill="var(--hover)"/>`;
+    s += `<rect x="${X(lo)}" y="${y0}" width="${X(hi) - X(lo)}" height="${h}" fill="var(--band-soft)" stroke="var(--band)"/>`;
+    for (let t = -lim; t <= lim; t++) s += `<line x1="${X(t)}" x2="${X(t)}" y1="${y0 + h}" y2="${y0 + h + 4}" stroke="var(--rule)"/><text x="${X(t)}" y="${y0 + h + 16}" text-anchor="middle">${t > 0 ? "+" : ""}${t}</text>`;
+    s += `<line x1="${X(0)}" x2="${X(0)}" y1="${y0 - 4}" y2="${y0 + h + 4}" stroke="var(--muted)" stroke-dasharray="2 2"/>`;
+    s += `<text x="${X(0)}" y="${y0 - 8}" text-anchor="middle">prevalence</text>`;
+    s += `<text x="${L}" y="14" text-anchor="start">← confident: ${esc(D().neg)}</text><text x="${Rr}" y="14" text-anchor="end">confident: ${esc(D().pos)} →</text>`;
+    s += `<text x="${(X(lo) + X(hi)) / 2}" y="${y0 + h - 5}" text-anchor="middle" class="ink">defer zone</text>`;
+    const cx = X(c.z);
+    s += `<path d="M${cx - 7},${y0 - 2} L${cx + 7},${y0 - 2} L${cx},${y0 + 10} Z" fill="var(--amb)"/><line x1="${cx}" x2="${cx}" y1="${y0}" y2="${y0 + h}" stroke="var(--amb)" stroke-width="2"/>`;
+    s += `<text x="${W / 2}" y="${H - 2}" text-anchor="middle">log-odds of ${esc(D().pos)} relative to prevalence (logit p − logit π)</text></svg>`;
+    return s;
+  }
+
+  function bars(vA, vP, max) {
+    const W = 260, H = 26, mid = W / 2, sc = (mid - 6) / max;
+    const bar = (v, y, col) => { const w = Math.abs(v) * sc; return `<rect class="bar" x="${v >= 0 ? mid : mid - w}" y="${y}" width="${Math.max(w, 0.5)}" height="9" rx="1.5" fill="${col}"/>`; };
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="${mid}" x2="${mid}" y1="0" y2="${H}" stroke="var(--rule)"/>`;
+    s += bar(vA, st.compare ? 2 : 8, "var(--amb)");
+    if (st.compare) s += bar(vP, 14, "var(--conv)");
+    return s + "</svg>";
+  }
+
+  function whatIf(c) {
+    if (!c.whatA) return '<p class="note">The what-if is computed for cases deferred at 90% target coverage. Pick a deferred case to see it.</p>';
+    const W = 420, H = 150, L = 40, Rr = W - 12, T = 12, B = H - 30;
+    const X = (k) => L + ((k - 1) / 4) * (Rr - L), Y = (v) => B - v * (B - T);
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:520px;min-width:320px" role="img" aria-label="Resolution rate after masking top-k features">`;
+    [0, 0.5, 1].forEach((v) => (s += `<line x1="${L}" x2="${Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${pct(v)}</text>`));
+    for (let k = 1; k <= 5; k++) s += `<text x="${X(k)}" y="${B + 16}" text-anchor="middle">${k}</text>`;
+    s += `<text x="${(L + Rr) / 2}" y="${H - 1}" text-anchor="middle">feature groups replaced by typical values</text>`;
+    const line = (arr, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${arr.map((v, i) => X(i + 1) + "," + Y(v)).join(" ")}"/>` +
+      arr.map((v, i) => `<circle cx="${X(i + 1)}" cy="${Y(v)}" r="3.2" fill="${col}"/>`).join("");
+    s += line(c.whatP, "var(--conv)") + line(c.whatA, "var(--amb)");
+    return s + "</svg>";
+  }
+
+  function renderReadout() {
+    const d = D(), c = d.cases.find((x) => x.id === st.id);
+    if (!c) { $("readout").innerHTML = '<div class="sec"><p class="note">Pick a case from the list.</p></div>'; return; }
+    const s = setOf(c);
+    const n = d.groups.length;
+    const order = [...Array(n).keys()].sort((a, b) => Math.abs(c.phiA[b]) - Math.abs(c.phiA[a])).slice(0, 8);
+    const max = Math.max(...order.map((j) => Math.max(Math.abs(c.phiA[j]) / sumAbs(c.phiA), st.compare ? Math.abs(c.phiP[j]) / sumAbs(c.phiP) : 0)), 1e-9);
+    const topA = [...Array(n).keys()].sort((a, b) => c.phiA[b] - c.phiA[a])[0];
+    const topP = [...Array(n).keys()].sort((a, b) => Math.abs(c.phiP[b]) - Math.abs(c.phiP[a]))[0];
+    const opp = order.filter((j) => Math.sign(c.phiA[j]) !== Math.sign(c.phiP[j]) && Math.abs(c.phiA[j]) > 0.1 * sumAbs(c.phiA));
+    let call = "";
+    if (topA !== topP) call = `Conventional SHAP ranks <b>${esc(d.nice[topP])}</b> first for this ${esc(d.unit)}'s risk. The deferral itself is driven most by <b>${esc(d.nice[topA])}</b> (${esc(c.vals[topA])}).`;
+    else call = `<b>${esc(d.nice[topA])}</b> (${esc(c.vals[topA])}) leads both the risk explanation and the deferral explanation for this ${esc(d.unit)}.`;
+    if (opp.length) call += ` ${opp.length === 1 ? "One feature plays" : opp.length + " features play"} opposite roles: ${opp.map((j) => `<b>${esc(d.nice[j])}</b> ${c.phiP[j] > 0 ? "raises" : "lowers"} the risk but ${c.phiA[j] > 0 ? "adds to" : "reduces"} the ambiguity`).join("; ")}.`;
+    const rWord = c.R >= 0.999 ? "every one" : c.R <= 0.001 ? "none" : pct(c.R);
+    $("readout").innerHTML = `
+      <div class="sec">
+        <div class="eyebrow">${esc(d.label)} · ${esc(d.unit)} #${c.id}</div>
+        <div class="verdict">
+          <span class="big">${esc(s.word)}</span>
+          <span class="chip ${s.cls}" style="font-size:.9rem">prediction set ${s.txt}</span>
+        </div>
+        <div class="verdict">
+          <div class="kv"><span class="k">Predicted probability</span><span class="v">${fmt(c.p, 3)}</span></div>
+          <div class="kv"><span class="k">Ambiguity score A</span><span class="v">${fmt(-Math.abs(c.z), 3)}</span></div>
+          <div class="kv"><span class="k">Deferred in calibration resamples (α = 0.10)</span><span class="v">${rWord} of 200</span></div>
+          <div class="kv"><span class="k">Observed outcome</span><span class="v">${esc(c.y ? d.pos : d.neg)}</span></div>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Where the case sits</h3>
+        <div class="chart-wrap">${gauge(c)}</div>
+        <p class="note">The amber zone is where both labels stay in the prediction set at ${ALPHAS.find((a) => a[0] === st.alpha)[1]} target coverage. Changing the coverage moves the zone; the attribution below does not change, because the ambiguity score does not depend on the calibration set.</p>
+      </div>
+      <div class="sec">
+        <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center">
+          <h3>Why the model cannot decide</h3>
+          <label class="legend" style="cursor:pointer"><input type="checkbox" id="cmp" ${st.compare ? "checked" : ""}> Compare with conventional SHAP</label>
+        </div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--amb)"></span>SHAP of ambiguity (proposed): + pulls the case into the defer zone, − pushes it toward a confident answer</span>
+          ${st.compare ? '<span><span class="sw" style="background:var(--conv)"></span>SHAP of predicted probability (conventional): + raises risk</span>' : ""}
+        </div>
+        <div class="attr">
+          <div class="attr-row attr-head"><span>Feature group</span><span>Value</span><span>Normalised contribution (top 8 by |SHAP_A|)</span></div>
+          ${order.map((j) => `<div class="attr-row"><span class="name">${esc(d.nice[j])}</span><span class="val">${esc(c.vals[j])}</span><span class="bars">${bars(c.phiA[j] / sumAbs(c.phiA), c.phiP[j] / sumAbs(c.phiP), max)}</span></div>`).join("")}
+        </div>
+        <p class="callout">${call}</p>
+      </div>
+      <div class="sec">
+        <h3>What would resolve it</h3>
+        <div class="legend"><span><span class="sw" style="background:var(--amb)"></span>replace the top features named by the ambiguity attribution</span><span><span class="sw" style="background:var(--conv)"></span>replace the top features named by conventional SHAP</span></div>
+        <div class="chart-wrap">${whatIf(c)}</div>
+        ${c.whatA ? `<p class="note">Replacing the top ${c.whatA.indexOf(Math.max(...c.whatA)) + 1} groups named by the ambiguity attribution resolves the deferral in ${pct(Math.max(...c.whatA))} of replacements, against ${pct(Math.max(...c.whatP))} at best for conventional SHAP. In practice this points to the measurements worth re-checking or completing.</p>` : ""}
+      </div>`;
+    $("cmp").addEventListener("change", (e) => { st.compare = e.target.checked; renderReadout(); });
+  }
+  const sumAbs = (a) => a.reduce((s, v) => s + Math.abs(v), 0) || 1;
+
+  function renderEvidence() {
+    const d = D(), f = d.faith;
+    const keys = [["SHAP_A (+)", "var(--amb)", "Ambiguity attribution"], ["SHAP_R (+)", "var(--neg)", "Propensity attribution"], ["|SHAP_p|", "var(--conv)", "Conventional SHAP"], ["Random", "var(--muted)", "Random"]];
+    const W = 460, H = 236, L = 40, Rr = W - 14, T = 14, B = H - 78;
+    const K = f["Random"].length - 1;
+    const X = (k) => L + (k / K) * (Rr - L), Y = (v) => B - v * (B - T);
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:320px" role="img" aria-label="Faithfulness curves">`;
+    [0, 0.25, 0.5, 0.75, 1].forEach((v) => (s += `<line x1="${L}" x2="${Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${pct(v)}</text>`));
+    for (let k = 0; k <= K; k++) s += `<text x="${X(k)}" y="${B + 15}" text-anchor="middle">${k}</text>`;
+    s += `<text x="${(L + Rr) / 2}" y="${B + 30}" text-anchor="middle">k feature groups masked</text>`;
+    keys.forEach(([k, col], i) => {
+      s += `<polyline fill="none" stroke="${col}" stroke-width="2" ${k === "Random" ? 'stroke-dasharray="4 3"' : ""} points="${f[k].map((v, j) => X(j) + "," + Y(v)).join(" ")}"/>`;
+    });
+    keys.forEach(([k, col, lab], i) => (s += `<rect x="${L + (i % 2) * 200}" y="${H - 30 + (i > 1 ? 16 : 0)}" width="10" height="8" fill="${col}"/><text x="${L + 14 + (i % 2) * 200}" y="${H - 22 + (i > 1 ? 16 : 0)}">${lab}</text>`));
+    $("faith").innerHTML = s + "</svg>";
+
+    const g = d.global, idx = [...Array(d.groups.length).keys()].sort((a, b) => g.A[b] - g.A[a]).slice(0, 10);
+    const mx = Math.max(...idx.map((j) => Math.max(g.A[j], g.p[j])));
+    $("global").innerHTML = `<div class="legend"><span><span class="sw" style="background:var(--amb)"></span>ambiguity (deferral)</span><span><span class="sw" style="background:var(--conv)"></span>predicted probability (risk)</span></div>` +
+      idx.map((j) => `<div class="attr-row" style="grid-template-columns:minmax(120px,1.2fr) minmax(150px,2fr)"><span class="name">${esc(d.nice[j])}</span>
+        <svg viewBox="0 0 240 22" width="100%" style="max-width:340px" aria-hidden="true">
+          <rect x="0" y="2" width="${(g.A[j] / mx) * 180}" height="8" fill="var(--amb)"/><text x="${(g.A[j] / mx) * 180 + 4}" y="10">${pct(g.A[j], 1)}</text>
+          <rect x="0" y="12" width="${(g.p[j] / mx) * 180}" height="8" fill="var(--conv)"/><text x="${(g.p[j] / mx) * 180 + 4}" y="20">${pct(g.p[j], 1)}</text></svg></div>`).join("");
+  }
+
+  function renderAll() { renderControls(); renderContext(); renderExamples(); renderList(); renderReadout(); renderEvidence(); }
+  $("search").addEventListener("input", renderList);
+  renderAll();
+})();
+</script>
