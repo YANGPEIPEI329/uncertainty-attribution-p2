@@ -18,7 +18,7 @@ The datasets are public and are not redistributed here. Download them into `data
 |---|---|
 | Diabetes 130-US Hospitals for Years 1999–2008 | UCI Machine Learning Repository, <https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008> |
 | PhysioNet/Computing in Cardiology Challenge 2019 (training sets A and B) | <https://physionet.org/content/challenge-2019/> |
-| Open University Learning Analytics Dataset (OULAD) | <https://analyse.kmi.open.ac.uk/open_dataset> |
+| Open University Learning Analytics Dataset (OULAD) | <https://analyse.kmi.open.ac.uk/open_dataset> (also at UCI, <https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset>) |
 
 ## Layout
 
